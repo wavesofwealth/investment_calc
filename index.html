@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <style>body, input, button, select, label { font-size: 14px !important; }</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Waves of Wealth - Investment Comparison</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --dark-blue: #0b2743;
+      --light-blue: #00aaff;
+      --wave-blue: #0077cc;
+      --sun-orange: #ff6f00;
+      --sun-yellow: #ffd700;
+      --white: #ffffff;
+    }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0.5rem;
+      background-color: var(--dark-blue);
+      color: var(--white);
+    }
+    .container {
+      max-width: 100%;
+      margin: 0;
+    }
+    .logo {
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+    .logo img {
+      max-width: 160px;
+      height: auto;
+    }
+    h2 {
+      color: var(--sun-yellow);
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block;
+      margin-top: 1rem;
+      font-weight: bold;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 5px;
+      border: none;
+      font-size: 16px;
+      border-radius: 5px;
+    }
+    input, select {
+      background-color: var(--white);
+      color: var(--dark-blue);
+    }
+    button {
+      background-color: var(--sun-orange);
+      color: var(--white);
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: var(--sun-yellow);
+      color: var(--dark-blue);
+    }
+    .radio-group label {
+      display: inline-block;
+      margin-right: 15px;
+      font-weight: normal;
+    }
+    .summary {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 20px;
+      padding: 10px;
+      background-color: var(--wave-blue);
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    .summary div {
+      flex: 1;
+      text-align: center;
+    }
+    .chart-wrapper {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background-color: var(--white);
+      padding: 1rem;
+      border-radius: 10px;
+      margin-top: 1rem;
+    }
+    canvas {
+      width: 100% !important;
+      height: auto !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+        <h2>Waves of Wealth Investment Calculator</h2>
+<h3 style='text-align:center; font-weight:normal; color:#ffd700;'><em>Watch your investments rise like the tide</em></h3>
+
+    <label for="initial">Initial Investment ($)</label>
+    <input type="number" id="initial">
+    <label for="monthly">Monthly Contribution ($)</label>
+    <input type="number" id="monthly">
+    <label for="years">Time in Market (years)</label>
+    <input type="number" id="years">
+    <label for="rate">Interest Rate (%)</label>
+    <input type="number" id="rate">
+    <label for="variance">Variance (%)</label>
+    <input type="number" id="variance">
+
+    <div class="radio-group">
+      <label><input type="radio" name="frequency" value="daily"> Daily</label>
+      <label><input type="radio" name="frequency" value="monthly" checked> Monthly</label>
+      <label><input type="radio" name="frequency" value="quarterly"> Quarterly</label>
+      <label><input type="radio" name="frequency" value="semiannually"> Semi-Annually</label>
+      <label><input type="radio" name="frequency" value="annually"> Annually</label>
+    </div>
+
+    <label for="scenarioName">Scenario Name</label>
+    <input type="text" id="scenarioName" placeholder="e.g., Conservative Plan">
+
+    <button onclick="addScenario()">Add to Chart</button>
+    <button onclick="resetChart()">Reset Chart</button>
+
+    <div class="summary" id="scenarioSummaries"></div>
+
+    <div class="chart-wrapper">
+      <canvas id="comparisonChart"></canvas>
+    </div>
+  </div>
+
+  <script>
+    let comparisonChart;
+    const colorList = ["#00aaff", "#ff6f00", "#ffd700", "#0077cc", "#66ccff", "#ffcc00"];
+    let colorIndex = 0;
+
+    function formatCurrency(value) {
+      return "$" + parseFloat(value).toFixed(2).toLocaleString();
+    }
+
+    
+    function addScenario() {
+      const name = document.getElementById("scenarioName").value.trim() || 'Scenario ' + (colorIndex + 1);
+      const P = parseFloat(document.getElementById("initial").value) || 0;
+      const PMT = parseFloat(document.getElementById("monthly").value) || 0;
+      const t = parseFloat(document.getElementById("years").value) || 0;
+      const r = (parseFloat(document.getElementById("rate").value) || 0) / 100;
+      const variance = (parseFloat(document.getElementById("variance").value) || 0) / 100;
+      const frequency = document.querySelector('input[name="frequency"]:checked').value;
+      let n;
+      switch(frequency) {
+        case "daily": n = 365; break;
+        case "monthly": n = 12; break;
+        case "quarterly": n = 4; break;
+        case "semiannually": n = 2; break;
+        case "annually": default: n = 1; break;
+      }
+
+      const rand = () => (Math.random() * 2 - 1) * variance;
+
+      const labels = [];
+      const data = [];
+      let balance = P;
+      for (let i = 1; i <= t * n; i++) {
+        let adjustedRate = r + rand();
+        balance *= (1 + adjustedRate / n);
+        balance += (frequency === "monthly" || frequency === "daily") ? PMT : (i % (12 / n) === 0 ? PMT * (12 / n) : 0);
+        if (i % n === 0) {
+          labels.push('Year ' + (i / n));
+          data.push(balance.toFixed(2));
+        }
+      }
+
+      // Draw chart
+      if (!comparisonChart) {
+        const ctx = document.getElementById("comparisonChart").getContext("2d");
+        comparisonChart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: []
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: true }},
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: "Value ($)" }},
+              x: { title: { display: true, text: "Time (Years)" }}
+            }
+          }
+        });
+      }
+
+      comparisonChart.data.datasets.push({
+        label: name,
+        data: data,
+        borderColor: colorList[colorIndex % colorList.length],
+        fill: false,
+        borderWidth: 2,
+        tension: 0.3
+      });
+      comparisonChart.update();
+      colorIndex++;
+
+      
+      const totalContribution = P + PMT * (n * t);
+      const formattedContribution = formatCurrency(totalContribution);
+      const formattedFuture = formatCurrency(balance);
+
+      const summaryDiv = document.getElementById("scenarioSummaries");
+      const summaryCard = document.createElement("div");
+      summaryCard.style.flex = "1";
+      summaryCard.style.padding = "0 10px";
+      summaryCard.style.border = "1px solid white";
+      summaryCard.style.margin = "5px";
+      summaryCard.style.borderRadius = "5px";
+      summaryCard.style.background = "#003355";
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "❌";
+      deleteBtn.style.marginTop = "10px";
+      deleteBtn.style.background = "#ff4d4d";
+      deleteBtn.style.color = "#fff";
+      deleteBtn.style.border = "none";
+      deleteBtn.style.borderRadius = "3px";
+      deleteBtn.style.padding = "4px 8px";
+      deleteBtn.style.cursor = "pointer";
+      deleteBtn.onclick = function () {
+        summaryDiv.removeChild(summaryCard);
+        comparisonChart.data.datasets = comparisonChart.data.datasets.filter(ds => ds.label !== name);
+        comparisonChart.update();
+      };
+
+      summaryCard.innerHTML = '<strong>' + name + '</strong><br>' +
+                              'Contribution: ' + formattedContribution + '<br>' +
+                              'Final Value: ' + formattedFuture + '<br>';
+      summaryCard.appendChild(deleteBtn);
+      summaryDiv.appendChild(summaryCard);
+
+    }
+
+
+    function resetChart() {
+      if (comparisonChart) {
+        comparisonChart.destroy();
+        comparisonChart = null;
+        colorIndex = 0;
+      
+      if (comparisonChart) {
+        comparisonChart.destroy();
+        comparisonChart = null;
+      }
+      colorIndex = 0;
+      document.getElementById("scenarioSummaries").innerHTML = "";
+    }
+      document.getElementById("totalContributions").innerText = "$0.00";
+      document.getElementById("scenarioSummaries").innerHTML = ""; // clear per-scenario summaries
+    }
+  </script>
+</body>
+</html>
